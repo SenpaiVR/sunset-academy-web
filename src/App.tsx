@@ -27,7 +27,7 @@ function App() {
           sx={{ display: 'block', width: 'min(23rem, 76vw, 68svh)', height: 'auto', mx: 'auto' }}
         />
         <Typography component="h1" sx={{ mt: 4, fontSize: 'clamp(1.25rem, 4vw, 1.875rem)', fontWeight: 500, lineHeight: 1.5 }}>
-          Coming shortly...
+          Coming soon...
         </Typography>
       </Box>
     </Box>
