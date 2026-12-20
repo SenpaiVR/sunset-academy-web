@@ -1,0 +1,49 @@
+name: Deploy Sunset Academy development website
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sunset-academy-web-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Keep inactive until home-server setup and GitHub secrets/variables are ready.
+    if: ${{ vars.SUNSET_DEV_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Join private deployment network
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: ${{ vars.SUNSET_DEV_TAILSCALE_IP }}
+
+      - name: Trigger build on home server
+        shell: bash
+        env:
+          DEPLOY_IP: ${{ vars.SUNSET_DEV_TAILSCALE_IP }}
+          DEPLOY_PRIVATE_KEY: ${{ secrets.SUNSET_DEV_SSH_PRIVATE_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.SUNSET_DEV_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_IP:?Set SUNSET_DEV_TAILSCALE_IP repository variable}"
+          : "${DEPLOY_PRIVATE_KEY:?Set SUNSET_DEV_SSH_PRIVATE_KEY repository secret}"
+          : "${DEPLOY_KNOWN_HOSTS:?Set SUNSET_DEV_SSH_KNOWN_HOSTS repository secret}"
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_PRIVATE_KEY" > "$HOME/.ssh/sunset_dev_ed25519"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/sunset_dev_ed25519" \
+              -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 \
+              "sunsetdeploy@${DEPLOY_IP}" deploy
